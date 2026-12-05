@@ -637,7 +637,7 @@
       (k.adaTemplat ? '<p class="sub">📎 ' + esc(k.templatNama || 'templat.pdf') + ' · ' + total + ' halaman</p>' :
         '<p class="sub">Buat sertifikat di SRIKANDI dengan nama siapa saja (atau ketik "NAMA PESERTA"), lalu unggah PDF hasil tanda tangannya di sini.</p>') +
       '<label class="unggah" for="file-pdf">' + (k.adaTemplat ? '🔄 Ganti PDF templat' : '⬆️ Pilih PDF sertifikat dari SRIKANDI') +
-      '<br><span class="kecil">Hanya satu halaman yang dipakai; peserta menerima 1 lembar sertifikat.</span></label>' +
+      '<br><span class="kecil">Boleh lebih dari 1 halaman (mis. halaman 2 berisi materi/jadwal) — halaman yang dikirim dipilih setelah unggah.</span></label>' +
       '<input type="file" id="file-pdf" accept="application/pdf" hidden></div>' +
       '<div id="atur"></div><div id="terbit"></div>';
 
@@ -665,8 +665,11 @@
     $('atur').innerHTML =
       '<div class="kartu"><h3>2. Posisi nama peserta</h3>' +
       '<p class="sub"><b>Klik/ketuk pada pratinjau</b> di tempat nama mulai ditulis. Kotak merah putus-putus = area nama contoh yang ditutup (tidak ikut tercetak).</p>' +
-      (t.total > 1 ? '<label class="f"><span>Halaman yang dipakai untuk peserta</span><select id="p-hal">' +
-        Array.from({ length: t.total }, function (_, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === halaman ? ' selected' : '') + '>Halaman ' + (i + 1) + '</option>'; }).join('') + '</select></label>' : '') +
+      (t.total > 1 ? '<div class="kartu-dalam"><label class="f"><span>Nama peserta ditulis di</span><select id="p-hal">' +
+        Array.from({ length: t.total }, function (_, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === halaman ? ' selected' : '') + '>Halaman ' + (i + 1) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="f"><span>Halaman yang dikirim ke peserta</span><div class="pilihan" id="p-ikut">' +
+        Array.from({ length: t.total }, function (_, i) { return '<label><input type="checkbox" value="' + (i + 1) + '"> Halaman ' + (i + 1) + '</label>'; }).join('') +
+        '</div><span class="kecil" id="p-ikut-info"></span></div></div>' : '') +
       '<div class="pratinjau" id="prv"><canvas id="kanvas"></canvas></div>' +
       '<div class="atur-posisi mt">' +
       '<label class="f"><span>Nama contoh</span><input type="text" id="p-contoh" value="' + esc(contoh) + '"></label>' +
@@ -679,7 +682,7 @@
       '<div class="baris antara"><div class="pilihan"><label><input type="checkbox" id="p-tutup"' + (P.tutup ? ' checked' : '') + '> Tutup nama contoh di PDF</label></div>' +
       '<div class="baris"><span class="kecil">Geser halus:</span>' +
       ['←', '→', '↑', '↓'].map(function (a) { return '<button class="tbl garis ikon kecil" data-g="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
-      '<div class="baris mt"><button class="tbl" id="p-simpan">💾 Simpan posisi</button><button class="tbl garis" id="p-reset">Kembalikan bawaan</button>' +
+      '<div class="baris mt"><button class="tbl" id="p-simpan">💾 Simpan pengaturan</button><button class="tbl garis" id="p-reset">Kembalikan bawaan</button>' +
       '<button class="tbl lembut" id="p-uji">⬇️ Unduh contoh PDF</button></div></div>';
     $('p-rata').value = P.rata; $('p-huruf').value = P.huruf;
 
@@ -688,7 +691,7 @@
       var nonce = renderJalan = {};
       try {
         var hal = $('p-hal') ? Number($('p-hal').value) : 1;
-        var bytes = await H.buatSertifikat(t.bytes, hal, P, $('p-contoh').value || contoh, { garisBantu: true });
+        var bytes = await H.buatSertifikat(t.bytes, hal, P, $('p-contoh').value || contoh, { garisBantu: true, hanyaNama: true });
         if (nonce !== renderJalan) return;
         var doc = await pdfjsLib.getDocument({ data: bytes }).promise;
         var pg = await doc.getPage(1);
@@ -709,7 +712,25 @@
       P.lebar = Number($('p-lebar').value) || 500; P.huruf = $('p-huruf').value; P.tutup = $('p-tutup').checked;
     }
     ['p-uk', 'p-warna', 'p-rata', 'p-lebar', 'p-huruf', 'p-tutup', 'p-contoh'].forEach(function (id) { $(id).addEventListener('input', function () { baca(); ubah(); }); $(id).addEventListener('change', function () { baca(); ubah(); }); });
-    if ($('p-hal')) $('p-hal').onchange = render;
+    function aturIkut() {
+      if (!$('p-ikut')) return;
+      var hal = Number($('p-hal').value), ikut = H.halamanIkut(P, hal, t.total);
+      document.querySelectorAll('#p-ikut input').forEach(function (c) {
+        var h = Number(c.value); c.checked = ikut.indexOf(h) >= 0; c.disabled = h === hal;
+      });
+      $('p-ikut-info').textContent = 'Peserta menerima ' + ikut.length + ' halaman (' + ikut.join(', ') + '); nama ditulis di halaman ' + hal + '.';
+    }
+    if ($('p-ikut')) {
+      if (!Array.isArray(P.ikut)) P.ikut = [halaman];
+      document.querySelectorAll('#p-ikut input').forEach(function (c) {
+        c.onchange = function () {
+          P.ikut = Array.from(document.querySelectorAll('#p-ikut input:checked')).map(function (x) { return Number(x.value); });
+          aturIkut();
+        };
+      });
+      aturIkut();
+    }
+    if ($('p-hal')) $('p-hal').onchange = function () { aturIkut(); render(); };
     $('kanvas').addEventListener('click', function (e) {
       var r = this.getBoundingClientRect();
       var px = (e.clientX - r.left) / r.width * ukuranHal.w, py = (e.clientY - r.top) / r.height * ukuranHal.h;
@@ -721,7 +742,7 @@
       b.onclick = function () { var g = b.dataset.g; if (g === '←') P.x -= 2; if (g === '→') P.x += 2; if (g === '↑') P.y -= 2; if (g === '↓') P.y += 2; render(); };
     });
     $('p-reset').onclick = function () {
-      P = Object.assign({}, H.POSISI_BAWAAN);
+      P = Object.assign({}, H.POSISI_BAWAAN, { ikut: P.ikut });
       $('p-uk').value = P.ukuran; $('p-warna').value = P.warna; $('p-rata').value = P.rata; $('p-lebar').value = P.lebar; $('p-huruf').value = P.huruf; $('p-tutup').checked = P.tutup;
       render();
     };
@@ -736,7 +757,7 @@
         var r = await H.api('simpanPosisi', { k: k.id, halaman: hal, posisi: P });
         if (!r.ok) return H.toast(r.pesan, true);
         t.posisi = Object.assign({}, P); t.halaman = hal;
-        await segarkan(); H.toast('Posisi nama tersimpan.');
+        await segarkan(); H.toast('Pengaturan sertifikat tersimpan.');
       } catch (e) { H.toast(e.message, true); } finally { b.disabled = false; }
     };
     render();
@@ -805,7 +826,7 @@
       '<a class="tbl penuh" target="_blank" href="rekap.html?k=' + encodeURIComponent(k.id) + '">Buka & Cetak Daftar Hadir</a></div>' +
       '<div class="kartu"><h3>📊 Excel</h3><p class="sub">Semua data peserta (tanpa gambar tanda tangan) untuk diolah lebih lanjut.</p>' +
       '<button class="tbl garis penuh" id="excel">Unduh Excel</button></div>' +
-      (serti ? '<div class="kartu"><h3>📄 Semua sertifikat</h3><p class="sub">Satu file PDF berisi sertifikat seluruh peserta (1 halaman per orang), siap dicetak.</p>' +
+      (serti ? '<div class="kartu"><h3>📄 Semua sertifikat</h3><p class="sub">Satu file PDF berisi sertifikat seluruh peserta, siap dicetak.</p>' +
         '<button class="tbl garis penuh" id="semua">Unduh Semua Sertifikat (PDF)</button></div>' : '') +
       '</div>';
     $('lap-word').onclick = async function () {

@@ -307,20 +307,32 @@
     opsi = opsi || {};
     var P = Object.assign({}, POSISI_BAWAAN, posisi || {});
     var src = await PDFLib.PDFDocument.load(pdfBytes, { ignoreEncryption: true });
-    var idx = Math.min(Math.max(1, Number(halaman) || 1), src.getPageCount()) - 1;
+    var n = src.getPageCount();
+    var idx = Math.min(Math.max(1, Number(halaman) || 1), n) - 1;
+    var ikut = halamanIkut(P, idx + 1, n).map(function (h) { return h - 1; });   // halaman yang dikirim (urut asli)
     var out = await PDFLib.PDFDocument.create();
     var font = await out.embedFont(PDFLib.StandardFonts[P.huruf] || PDFLib.StandardFonts.HelveticaBold);
     var daftar = Array.isArray(nama) ? nama : [nama], teks = '';
     for (var i = 0; i < daftar.length; i++) {
-      var pg = (await out.copyPages(src, [idx]))[0];
-      pg.node.delete(PDFLib.PDFName.of('Annots'));   // buang kotak isian tanda tangan; tampilan TTE tetap ada
-      out.addPage(pg);
-      teks = tulisNama(pg, font, P, daftar[i], opsi);
+      var pgs = await out.copyPages(src, opsi.hanyaNama ? [idx] : ikut);
+      for (var j = 0; j < pgs.length; j++) {
+        var pg = pgs[j];
+        pg.node.delete(PDFLib.PDFName.of('Annots'));   // buang kotak isian tanda tangan; tampilan TTE tetap ada
+        out.addPage(pg);
+        if (opsi.hanyaNama || ikut[j] === idx) teks = tulisNama(pg, font, P, daftar[i], opsi);
+      }
       if (opsi.kemajuan) opsi.kemajuan(i + 1, daftar.length);
     }
     out.setTitle(daftar.length === 1 ? 'Sertifikat ' + teks : 'Sertifikat (' + daftar.length + ' peserta)');
     out.setProducer('Daftar Hadir Kegiatan · Jurusan Gizi Poltekkes Kemenkes Makassar');
     return out.save();
+  }
+
+  /** Daftar nomor halaman templat yang ikut dikirim ke peserta. Halaman bernama selalu ikut. */
+  function halamanIkut(P, halNama, total) {
+    var ikut = Array.isArray(P && P.ikut) ? P.ikut.map(Number) : [];
+    if (ikut.indexOf(halNama) < 0) ikut.push(halNama);
+    return ikut.filter(function (h, i) { return h >= 1 && h <= total && ikut.indexOf(h) === i; }).sort(function (a, b) { return a - b; });
   }
 
   function unduhBytes(bytes, namaFile, tipe) {
@@ -357,7 +369,7 @@
     narasumberHtml: narasumberHtml, daftarNarasumber: daftarNarasumber, rapikanPoin: rapikanPoin, rapikanKalimat: rapikanKalimat,
     perangkat: perangkat, kecilkanGambar: kecilkanGambar, fileKeBase64: fileKeBase64, ukuranFile: ukuranFile, bintang: bintang,
     tglPanjang: tglPanjang, tglKegiatan: tglKegiatan, jumlahHari: jumlahHari, tambahHari: tambahHari, opsiJam: opsiJam, waktuPanjang: waktuPanjang, jam: jam, labelAbsen: labelAbsen, labelMode: labelMode,
-    namaSertifikat: namaSertifikat, buatSertifikat: buatSertifikat, base64KeBytes: base64KeBytes, bytesKeBase64: bytesKeBase64,
+    namaSertifikat: namaSertifikat, buatSertifikat: buatSertifikat, halamanIkut: halamanIkut, base64KeBytes: base64KeBytes, bytesKeBase64: bytesKeBase64,
     unduhBytes: unduhBytes, namaFile: namaFile, linkHadir: linkHadir, linkSertifikat: linkSertifikat, qrDataUrl: qrDataUrl
   };
 })(window);

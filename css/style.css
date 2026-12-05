@@ -108,8 +108,8 @@ footer p { margin: 2px 0; }
 .tbl.ikon { padding: 6px 9px; }
 
 /* ---------- Form ---------- */
-label.f { display: block; margin-bottom: 12px; }
-label.f > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+label.f, div.f { display: block; margin-bottom: 12px; }
+label.f > span, div.f > span:first-child { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
 label.f > span i { font-style: normal; color: var(--merah); }
 label.f small { display: block; color: var(--abu); font-size: 12px; margin-top: 4px; }
 input[type=text], input[type=email], input[type=date], input[type=datetime-local], input[type=number], input[type=search], select, textarea {
@@ -227,9 +227,11 @@ table.tabel .aksi { white-space: nowrap; text-align: right; }
 .pratinjau { border: 1px solid var(--garis); border-radius: 10px; overflow: hidden; background: #F1F5F9; position: relative; }
 .pratinjau canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .pratinjau .muat-ulang { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.6); }
+.kartu-dalam { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 12px; align-items: start; margin-bottom: 10px; }
+@media (max-width: 600px) { .kartu-dalam { grid-template-columns: 1fr; } }
 .atur-posisi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .unggah {
-  border: 2px dashed #94A3B8; border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; background: #FAFCFD;
+  display: block; margin-top: 10px; border: 2px dashed #94A3B8; border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; background: #FAFCFD;
 }
 .unggah:hover { border-color: var(--teal); background: var(--teal-muda); }
 
