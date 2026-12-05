@@ -64,7 +64,7 @@
   }
 
   function drafKesimpulan(k, jumlah, ring) {
-    var a = ['Kegiatan ' + k.nama + ' telah terlaksana dengan baik pada ' + H.tglPanjang(k.tanggal, true) + (k.tempat ? ' bertempat di ' + k.tempat : '') + ' dan diikuti oleh ' + jumlah + ' peserta.'];
+    var a = ['Kegiatan ' + k.nama + ' telah terlaksana dengan baik pada ' + H.tglKegiatan(k, true) + (k.tempat ? ' bertempat di ' + k.tempat : '') + ' dan diikuti oleh ' + jumlah + ' peserta.'];
     if (ring && ring.n) a.push('Hasil evaluasi menunjukkan tingkat kepuasan peserta berada pada kategori ' + ring.kategori.toLowerCase() + ' dengan nilai rata-rata ' + koma(ring.indeks) + ' dari skala 5.');
     a.push('Peserta memperoleh tambahan pengetahuan dan wawasan terkait ' + topik(k) + '.');
     return a.join('\n');
@@ -134,7 +134,7 @@
     x.fillStyle = '#007F7F'; x.font = '700 ' + Math.round(4.8 * mm) + 'px ' + sans;
     x.fillText(unit + ' Poltekkes Kemenkes Makassar', W / 2, 198 * mm);
     x.fillStyle = '#333333'; x.font = '500 ' + Math.round(4.2 * mm) + 'px ' + sans;
-    x.fillText(H.tglPanjang(k.tanggal, true), W / 2, 210 * mm);
+    x.fillText(H.tglKegiatan(k, true), W / 2, 210 * mm);
     if (k.tempat) bungkus(x, k.tempat, 160 * mm).slice(0, 2).forEach(function (b, i) { x.fillText(b, W / 2, (217 + i * 6) * mm); });
     // kaki
     x.fillStyle = '#FFFFFF'; x.font = '700 ' + Math.round(5.2 * mm) + 'px ' + sans;
@@ -269,10 +269,13 @@
     var d = B.d, k = d.kegiatan, L = d.laporan || {}, p = d.pengaturan || {}, ring = B.ring;
     var baku = teksBaku(k);
     var unit = p.unit || 'Jurusan Gizi';
-    var peserta = d.peserta || [];
+    var semuaBaris = d.peserta || [];
+    // satu orang dihitung sekali (kegiatan beberapa hari: hadir di beberapa hari)
+    var peserta = semuaBaris.filter(function (x) { return x.utama !== false; });
+    var nHari = k.jumlahHari || 1, tglHari = d.tanggalHari || [k.tanggal];
     var nara = d.narasumber || [];
     var blok = [];
-    var tglTtd = (p.kota || 'Makassar') + ', ' + H.tglPanjang(k.tanggal);
+    var tglTtd = (p.kota || 'Makassar') + ', ' + H.tglPanjang(k.tanggalSelesai || k.tanggal);
     var pengesahan = { t: 'pengesahan', tanggal: tglTtd, atas: 'Mengetahui,', jabatan: p.pengesahan_jabatan || 'Ketua Jurusan Gizi', nama: p.pengesahan_nama || '', nip: p.pengesahan_nip || '', gambar: B.pengesah };
 
     // ---- Sampul ----
@@ -282,7 +285,7 @@
     blok.push({ t: 'halaman' });
     blok.push({ t: 'judul', text: 'LEMBAR PENGESAHAN' });
     blok.push({ t: 'spasi' });
-    blok.push({ t: 'info', rows: [['Nama Kegiatan', k.nama], ['Jenis Kegiatan', k.jenis || '-'], ['Hari/Tanggal', H.tglPanjang(k.tanggal, true)],
+    blok.push({ t: 'info', rows: [['Nama Kegiatan', k.nama], ['Jenis Kegiatan', k.jenis || '-'], ['Hari/Tanggal', H.tglKegiatan(k, true)],
       ['Waktu', k.waktu || '-'], ['Tempat', k.tempat || '-'], ['Penyelenggara', k.penyelenggara || unit], ['Jumlah Peserta', peserta.length + ' orang']] });
     blok.push({ t: 'spasi' });
     blok.push({ t: 'p', text: 'Laporan kegiatan ini telah diperiksa dan disahkan sebagai pertanggungjawaban pelaksanaan kegiatan.', indent: false });
@@ -295,7 +298,7 @@
     blok.push({ t: 'spasi' });
     [
       'Puji syukur kami panjatkan ke hadirat Tuhan Yang Maha Esa atas rahmat dan karunia-Nya sehingga laporan kegiatan ' + k.nama + ' dapat diselesaikan dengan baik.',
-      'Laporan ini disusun sebagai bentuk pertanggungjawaban atas pelaksanaan kegiatan yang diselenggarakan oleh ' + unit + ' Poltekkes Kemenkes Makassar pada ' + H.tglPanjang(k.tanggal, true) + '. Laporan memuat latar belakang, pelaksanaan, hasil kegiatan termasuk evaluasi dari peserta, serta rekomendasi untuk kegiatan selanjutnya.',
+      'Laporan ini disusun sebagai bentuk pertanggungjawaban atas pelaksanaan kegiatan yang diselenggarakan oleh ' + unit + ' Poltekkes Kemenkes Makassar pada ' + H.tglKegiatan(k, true) + '. Laporan memuat latar belakang, pelaksanaan, hasil kegiatan termasuk evaluasi dari peserta, serta rekomendasi untuk kegiatan selanjutnya.',
       'Kami mengucapkan terima kasih kepada narasumber, panitia, dan seluruh peserta yang telah berpartisipasi sehingga kegiatan ini dapat terlaksana dengan baik. Semoga laporan ini bermanfaat bagi pengembangan kegiatan akademik di lingkungan Poltekkes Kemenkes Makassar.'
     ].forEach(function (t) { blok.push({ t: 'p', text: t }); });
     blok.push({ t: 'spasi' });
@@ -320,7 +323,7 @@
     blok.push({ t: 'bab', no: 'II', text: 'PELAKSANAAN KEGIATAN' });
     blok.push({ t: 'sub', text: 'A. Waktu dan Tempat' });
     blok.push({ t: 'p', text: 'Kegiatan dilaksanakan pada:', indent: false });
-    blok.push({ t: 'info', rows: [['Hari/Tanggal', H.tglPanjang(k.tanggal, true)], ['Waktu', k.waktu || '-'], ['Tempat', k.tempat || '-']] });
+    blok.push({ t: 'info', rows: [['Hari/Tanggal', H.tglKegiatan(k, true)], ['Waktu', k.waktu || '-'], ['Tempat', k.tempat || '-']] });
     blok.push({ t: 'sub', text: 'B. Narasumber dan Materi' });
     var materi = L.materi || [];
     if (nara.length) {
@@ -335,7 +338,19 @@
     blok.push({ t: 'tabel', head: ['No', 'Kategori Peserta', 'Jumlah', '%'], widths: [8, 56, 18, 18], tengah: [0, 2, 3],
       rows: kunciPer.map(function (x, i) { return [String(i + 1), x, String(per[x]), koma(per[x] * 100 / (peserta.length || 1), 1)]; })
         .concat([['', 'Jumlah', String(peserta.length), '100']]), tebalAkhir: true });
-    if (d.sertifikat && d.sertifikat.mode !== 'tanpa') {
+    if (nHari > 1) {
+      blok.push({ t: 'p', text: 'Kegiatan berlangsung selama ' + nHari + ' hari. Peserta mengisi daftar hadir setiap hari dengan rincian kehadiran sebagai berikut:', indent: false });
+      var lengkap = peserta.filter(function (x) { return x.hariHadir >= nHari; }).length;
+      blok.push({ t: 'tabel', head: ['Hari', 'Tanggal', 'Jumlah Hadir', '%'], widths: [14, 46, 20, 20], tengah: [0, 2, 3],
+        rows: tglHari.map(function (t, i) {
+          var n = semuaBaris.filter(function (x) { return x.hari === i + 1; }).length;
+          return ['Ke-' + (i + 1), H.tglPanjang(t, true), String(n), koma(n * 100 / (peserta.length || 1), 1)];
+        }).concat([['', 'Hadir semua hari', String(lengkap), koma(lengkap * 100 / (peserta.length || 1), 1)]]), tebalAkhir: true });
+    }
+    if (d.sertifikat && d.sertifikat.mode !== 'tanpa' && nHari > 1) {
+      blok.push({ t: 'p', text: 'Sertifikat elektronik yang diterbitkan melalui SRIKANDI diberikan kepada peserta yang ' + k.teksSyarat + ', yaitu sebanyak ' +
+        peserta.filter(function (x) { return x.layak; }).length + ' dari ' + peserta.length + ' peserta.' });
+    } else if (d.sertifikat && d.sertifikat.mode !== 'tanpa') {
       blok.push({ t: 'p', text: 'Setiap peserta yang mengisi daftar hadir memperoleh sertifikat elektronik yang diterbitkan melalui SRIKANDI' + (d.sertifikat.mode === 'langsung' ? ' dan dapat diunduh langsung setelah mengisi daftar hadir.' : ' dan dikirimkan setelah kegiatan.') });
     }
 
@@ -423,18 +438,22 @@
         });
       });
     }
-    blok.push({ t: 'halaman' });
-    blok.push({ t: 'kop', img: B.kop });
-    blok.push({ t: 'judul', text: 'LAMPIRAN ' + (noLamp++) + '. DAFTAR HADIR' });
-    blok.push({ t: 'judulKecil', text: k.nama });
-    blok.push({ t: 'info', rows: [['Hari/Tanggal', H.tglPanjang(k.tanggal, true)], ['Waktu', k.waktu || '-'], ['Tempat', k.tempat || '-']] });
-    blok.push({ t: 'daftarHadir', peserta: peserta, ttd: B.ttdPeserta });
-    blok.push({ t: 'p', text: 'Jumlah peserta hadir: ' + peserta.length + ' orang', indent: false, kecil: true });
-    blok.push(pengesahan);
+    var noDH = noLamp++;
+    for (var hh = 1; hh <= nHari; hh++) {
+      var barisHari = nHari > 1 ? semuaBaris.filter(function (x) { return x.hari === hh; }) : semuaBaris;
+      blok.push({ t: 'halaman' });
+      blok.push({ t: 'kop', img: B.kop });
+      blok.push({ t: 'judul', text: 'LAMPIRAN ' + noDH + '. DAFTAR HADIR' + (nHari > 1 ? ' HARI KE-' + hh : '') });
+      blok.push({ t: 'judulKecil', text: k.nama });
+      blok.push({ t: 'info', rows: [['Hari/Tanggal', nHari > 1 ? H.tglPanjang(tglHari[hh - 1], true) : H.tglKegiatan(k, true)], ['Waktu', k.waktu || '-'], ['Tempat', k.tempat || '-']] });
+      blok.push({ t: 'daftarHadir', peserta: barisHari, ttd: B.ttdPeserta });
+      blok.push({ t: 'p', text: 'Jumlah peserta hadir' + (nHari > 1 ? ' hari ke-' + hh : '') + ': ' + barisHari.length + ' orang', indent: false, kecil: true });
+      blok.push(Object.assign({}, pengesahan, { tanggal: (p.kota || 'Makassar') + ', ' + H.tglPanjang(tglHari[hh - 1] || k.tanggal) }));
+    }
 
     if (B.foto.length) {
       var per2 = Number((L.foto || {}).tataLetak) === 4 ? 4 : 3;
-      var ket = String((L.foto || {}).keterangan || '').trim() || ('Dokumentasi ' + k.nama + ', ' + H.tglPanjang(k.tanggal));
+      var ket = String((L.foto || {}).keterangan || '').trim() || ('Dokumentasi ' + k.nama + ', ' + H.tglKegiatan(k));
       var nomorFoto = noLamp++;
       for (var i = 0; i < B.foto.length; i += per2) {
         blok.push({ t: 'halaman' });

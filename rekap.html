@@ -15,6 +15,7 @@
     .alat b { color: #007F7F; margin-right: auto; }
     .alat select, .alat button { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid #CBD5E1; background: #fff; }
     .alat button.utama { background: #00B8AD; color: #fff; border-color: #00B8AD; font-weight: 600; cursor: pointer; }
+    table.rk td, table.rk th { text-align: center; } table.rk td.kiri { text-align: left; }
     .kertas { background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: 14mm; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
     .kop { margin-bottom: 4px; }
     .kop img { width: 100%; height: auto; display: block; }
@@ -45,6 +46,7 @@
       body { background: #fff; }
       .alat, #gizilink-pulang { display: none !important; }
       .kertas { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+      .kertas + .kertas { page-break-before: always; break-before: page; }
     }
   </style>
 </head>
@@ -52,17 +54,18 @@
   <div class="alat">
     <b>Rekap Daftar Hadir</b>
     <label>Peserta <select id="kat"><option value="">Semua</option><option>Mahasiswa</option><option>Dosen/PLP/Tendik</option><option>CI</option><option>Umum</option></select></label>
+    <label id="lbl-hari" hidden>Hari <select id="hari"></select></label>
     <label>Urutan <select id="urut"><option value="waktu">Waktu hadir</option><option value="nama">Nama (A–Z)</option><option value="prodi">Prodi / instansi</option></select></label>
     <button class="utama" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
   </div>
-  <div class="kertas" id="kertas"><div class="muat">Memuat data…</div></div>
+  <div id="kertas"><div class="kertas"><div class="muat">Memuat data…</div></div></div>
 
   <script src="js/umum.js"></script>
   <script>
   (async function () {
     var H = Hadir, esc = H.esc, CFG = H.CFG, kertas = document.getElementById('kertas');
     var k = new URLSearchParams(location.search).get('k');
-    function galat(m) { kertas.innerHTML = '<div class="muat">' + esc(m) + '</div>'; }
+    function galat(m) { kertas.innerHTML = '<div class="kertas"><div class="muat">' + esc(m) + '</div></div>'; }
     if (!window.GiziSSO || !GiziSSO.getStaf()) return galat('Silakan masuk Gizi-Link sebagai dosen/staf terlebih dahulu.');
     var d;
     try { d = await H.api('peserta', { k: k, denganTtd: true }); } catch (e) { return galat(e.message); }
@@ -87,39 +90,83 @@
       });
     }
 
-    function gambar() {
-      var kat = document.getElementById('kat').value, urut = document.getElementById('urut').value;
-      var list = d.peserta.filter(function (x) { return !kat || x.kategori === kat; });
-      list.sort(function (a, b) {
+    var nHari = keg.jumlahHari || 1, tglHari = d.tanggalHari || [keg.tanggal];
+    if (nHari > 1) {
+      document.getElementById('lbl-hari').hidden = false;
+      document.getElementById('hari').innerHTML = '<option value="semua">Semua hari (per hari)</option>' +
+        tglHari.map(function (t, i) { return '<option value="' + (i + 1) + '">Hari ke-' + (i + 1) + ' · ' + esc(H.tglPanjang(t)) + '</option>'; }).join('') +
+        '<option value="rekap">Rekap kehadiran saja</option>';
+    }
+    function urutkan(list) {
+      var urut = document.getElementById('urut').value;
+      return list.sort(function (a, b) {
         if (urut === 'nama') return a.nama.localeCompare(b.nama, 'id');
         if (urut === 'prodi') return ((a.prodi + a.instansi).localeCompare(b.prodi + b.instansi, 'id')) || a.nama.localeCompare(b.nama, 'id');
         return a.waktu < b.waktu ? -1 : 1;
       });
-      var baris = list.map(function (x, i) {
+    }
+    function pengesahan(tgl) {
+      return '<div class="pengesahan"><div>' + esc(p.kota || 'Makassar') + ', ' + esc(H.tglPanjang(tgl)) + '<br>' +
+        'Mengetahui,<br>' + esc(p.pengesahan_jabatan || 'Ketua Jurusan Gizi') + ',' + (gbr ? '<img class="gbr" src="' + gbr + '" alt="">' : '<div class="ruang"></div>') +
+        '<b><u>' + esc(p.pengesahan_nama || '') + '</u></b><br>' + esc(nipFormat(p.pengesahan_nip)) + '</div></div>';
+    }
+    function kepala(judulHari, tglTampil) {
+      return '<div class="kop"><img src="kop.png" alt="Kop Kementerian Kesehatan - Politeknik Kesehatan Makassar"></div>' +
+        '<h1>' + (judulHari ? esc(judulHari) : 'DAFTAR HADIR') + '</h1><p class="subjudul">' + esc(keg.nama) + '<br>' + esc(p.unit || 'Jurusan Gizi') + '</p>' +
+        '<table class="info">' +
+        (keg.jenis ? '<tr><td>Jenis Kegiatan</td><td>:</td><td>' + esc(keg.jenis) + '</td></tr>' : '') +
+        '<tr><td>Hari/Tanggal</td><td>:</td><td>' + esc(tglTampil) + '</td></tr>' +
+        (keg.waktu ? '<tr><td>Waktu</td><td>:</td><td>' + esc(keg.waktu) + '</td></tr>' : '') +
+        (keg.tempat ? '<tr><td>Tempat</td><td>:</td><td>' + esc(keg.tempat) + '</td></tr>' : '') +
+        (keg.narasumber ? '<tr><td>Narasumber</td><td>:</td><td>' + H.narasumberHtml(keg.narasumber) + '</td></tr>' : '') +
+        (keg.penyelenggara ? '<tr><td>Penyelenggara</td><td>:</td><td>' + esc(keg.penyelenggara) + '</td></tr>' : '') +
+        '</table>';
+    }
+    function lembarHari(list, h) {
+      var baris = urutkan(list).map(function (x, i) {
         var no = i + 1, sisi = no % 2 ? 'ganjil' : 'genap';
         var ket = x.kategori === 'Mahasiswa' ? esc(x.prodi) + (x.kelas ? '<br><span class="kecil">' + esc(x.kelas) + '</span>' : '') :
           esc(x.instansi) + '<br><span class="kecil">' + esc(x.kategori) + '</span>';
         return '<tr><td class="no">' + no + '</td><td>' + esc(x.nama) + '</td><td>' + esc(x.nim || x.nipNik || '-') + '</td><td>' + ket + '</td>' +
           '<td class="ttd ' + sisi + '"><div class="isi"><span class="n">' + no + '.</span>' + (x.ttd ? '<img src="' + x.ttd + '" alt="">' : '') + '</div></td></tr>';
       }).join('');
-      kertas.innerHTML =
-        '<div class="kop"><img src="kop.png" alt="Kop Kementerian Kesehatan - Politeknik Kesehatan Makassar"></div>' +
-        '<h1>DAFTAR HADIR</h1><p class="subjudul">' + esc(keg.nama) + '<br>' + esc(p.unit || 'Jurusan Gizi') + '</p>' +
-        '<table class="info">' +
-        (keg.jenis ? '<tr><td>Jenis Kegiatan</td><td>:</td><td>' + esc(keg.jenis) + '</td></tr>' : '') +
-        '<tr><td>Hari/Tanggal</td><td>:</td><td>' + esc(H.tglPanjang(keg.tanggal, true)) + '</td></tr>' +
-        (keg.waktu ? '<tr><td>Waktu</td><td>:</td><td>' + esc(keg.waktu) + '</td></tr>' : '') +
-        (keg.tempat ? '<tr><td>Tempat</td><td>:</td><td>' + esc(keg.tempat) + '</td></tr>' : '') +
-        (keg.narasumber ? '<tr><td>Narasumber</td><td>:</td><td>' + H.narasumberHtml(keg.narasumber) + '</td></tr>' : '') +
-        (keg.penyelenggara ? '<tr><td>Penyelenggara</td><td>:</td><td>' + esc(keg.penyelenggara) + '</td></tr>' : '') +
-        '</table>' +
+      var tgl = nHari > 1 ? tglHari[h - 1] : keg.tanggal;
+      return '<div class="kertas">' + kepala(nHari > 1 ? 'DAFTAR HADIR HARI KE-' + h : '', nHari > 1 ? H.tglPanjang(tgl, true) : H.tglKegiatan(keg, true)) +
         '<table class="dh"><thead><tr><th>No</th><th>Nama</th><th>NIM / NIP / NIK</th><th>Prodi / Instansi</th><th>Tanda Tangan</th></tr></thead><tbody>' +
         (baris || '<tr><td colspan="5" style="text-align:center;padding:20px">Belum ada peserta.</td></tr>') + '</tbody></table>' +
-        '<div class="jumlah">Jumlah peserta hadir: <b>' + list.length + '</b> orang</div>' +
-        '<div class="pengesahan"><div>' + esc(p.kota || 'Makassar') + ', ' + esc(H.tglPanjang(keg.tanggal)) + '<br>' +
-        'Mengetahui,<br>' + esc(p.pengesahan_jabatan || 'Ketua Jurusan Gizi') + ',' + (gbr ? '<img class="gbr" src="' + gbr + '" alt="">' : '<div class="ruang"></div>') +
-        '<b><u>' + esc(p.pengesahan_nama || '') + '</u></b><br>' + esc(nipFormat(p.pengesahan_nip)) + '</div></div>';
+        '<div class="jumlah">Jumlah peserta hadir' + (nHari > 1 ? ' hari ke-' + h : '') + ': <b>' + list.length + '</b> orang</div>' + pengesahan(tgl) + '</div>';
     }
+    function lembarRekap(list) {
+      var orang = {}, urutan = [];
+      urutkan(list.slice()).forEach(function (x) {
+        if (!orang[x.kunci]) { orang[x.kunci] = { x: x, hari: {} }; urutan.push(x.kunci); }
+        orang[x.kunci].hari[x.hari] = true;
+      });
+      var serti = keg.modeSertifikat !== 'tanpa';
+      var baris = urutan.map(function (kk, i) {
+        var o = orang[kk], x = o.x;
+        return '<tr><td>' + (i + 1) + '</td><td class="kiri">' + esc(x.nama) + '</td><td class="kiri">' + esc(x.kategori === 'Mahasiswa' ? x.prodi : (x.instansi || x.kategori)) + '</td>' +
+          tglHari.map(function (_, h) { return '<td>' + (o.hari[h + 1] ? '✓' : '–') + '</td>'; }).join('') +
+          '<td><b>' + x.hariHadir + '</b></td>' + (serti ? '<td>' + (x.layak ? 'Ya' : '–') + '</td>' : '') + '</tr>';
+      }).join('');
+      return '<div class="kertas">' + kepala('REKAP KEHADIRAN', H.tglKegiatan(keg, true)) +
+        '<table class="dh rk"><thead><tr><th>No</th><th>Nama</th><th>Prodi / Instansi</th>' +
+        tglHari.map(function (t, h) { return '<th>H' + (h + 1) + '<br><span class="kecil">' + esc(H.tglPanjang(t).replace(/ \d{4}$/, '')) + '</span></th>'; }).join('') +
+        '<th>Jumlah<br>hari</th>' + (serti ? '<th>Sertifikat</th>' : '') + '</tr></thead><tbody>' + baris + '</tbody></table>' +
+        '<div class="jumlah">Jumlah peserta: <b>' + urutan.length + '</b> orang' + (serti && keg.teksSyarat ? ' · syarat sertifikat: ' + esc(keg.teksSyarat) : '') + '</div>' +
+        pengesahan(tglHari[tglHari.length - 1]) + '</div>';
+    }
+    function gambar() {
+      var kat = document.getElementById('kat').value;
+      var list = d.peserta.filter(function (x) { return !kat || x.kategori === kat; });
+      if (nHari <= 1) { kertas.innerHTML = lembarHari(list, 1); return; }
+      var pilih = document.getElementById('hari').value, html = '';
+      if (pilih === 'rekap') html = lembarRekap(list);
+      else if (pilih === 'semua') { for (var h = 1; h <= nHari; h++) html += lembarHari(list.filter(function (x) { return x.hari === h; }), h); html += lembarRekap(list); }
+      else html = lembarHari(list.filter(function (x) { return String(x.hari) === pilih; }), Number(pilih));
+      kertas.innerHTML = html;
+    }
+    document.getElementById('hari').onchange = gambar;
     document.getElementById('kat').onchange = gambar;
     document.getElementById('urut').onchange = gambar;
     gambar();

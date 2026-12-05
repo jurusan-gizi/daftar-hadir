@@ -31,7 +31,7 @@
       '<p style="margin:0 0 4px;opacity:.85">' + esc(k.jenis || 'Kegiatan') + (k.penyelenggara ? ' · ' + esc(k.penyelenggara) : '') + '</p>' +
       '<h1>' + esc(k.nama) + '</h1>' +
       '<div class="meta">' +
-      '<span>📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' +
+      '<span>📅 ' + esc(H.tglKegiatan(k, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' +
       (k.tempat ? '<span>📍 ' + esc(k.tempat) + '</span>' : '') +
       (k.narasumber ? '<span>🎤 ' + H.narasumberHtml(k.narasumber) + '</span>' : '') +
       '</div></section>';
@@ -42,9 +42,11 @@
   function tampilForm() {
     var k = KEG;
     if (k.absen !== 'buka') {
-      isi.innerHTML = pita() + '<div class="kartu kosong"><span class="em">' + (k.absen === 'belum' ? '⏳' : '🔒') + '</span>' +
-        '<h2>' + (k.absen === 'belum' ? 'Daftar hadir belum dibuka' : 'Daftar hadir sudah ditutup') + '</h2>' +
-        (k.absen === 'belum' && k.bukaAbsen ? '<p>Dibuka ' + esc(H.waktuPanjang(k.bukaAbsen)) + '.</p>' : '') +
+      var jamB = String(k.jamBuka || '').replace(':', '.');
+      isi.innerHTML = pita() + '<div class="kartu kosong"><span class="em">' + (k.absen === 'belum' || k.absen === 'jeda' ? '⏳' : '🔒') + '</span>' +
+        '<h2>' + (k.absen === 'belum' ? 'Daftar hadir belum dibuka' : k.absen === 'jeda' ? 'Daftar hadir hari ini sudah ditutup' : 'Daftar hadir sudah ditutup') + '</h2>' +
+        (k.absen === 'belum' ? (jamB ? '<p>Dibuka ' + esc(H.tglPanjang(k.tanggal, true)) + ' pukul ' + esc(jamB) + ' WITA.</p>' : k.bukaAbsen ? '<p>Dibuka ' + esc(H.waktuPanjang(k.bukaAbsen)) + '.</p>' : '') : '') +
+        (k.absen === 'jeda' ? '<p>Dibuka lagi besok' + (jamB ? ' pukul ' + esc(jamB) + ' WITA' : '') + '. Jangan lupa mengisi setiap hari.</p>' : '') +
         (k.absen === 'tutup' ? '<p>Silakan hubungi panitia bila Anda hadir namun belum tercatat.</p>' : '') +
         (k.absen === 'belum' ? '<button class="tbl garis" onclick="location.reload()">Muat ulang</button>' : '') + '</div>';
       return;
@@ -65,7 +67,12 @@
       '<div id="pesan"></div>' +
       '<form class="kartu" id="form" novalidate>' +
       '<h2>Isi Daftar Hadir</h2>' +
-      '<p class="sub">Ditutup ' + (k.tutupAbsen ? esc(H.waktuPanjang(k.tutupAbsen)) : 'oleh panitia') + ' · ' + esc(H.labelMode(k.modeSertifikat)) + '</p>' +
+      (k.jumlahHari > 1
+        ? '<div class="pesan info" style="margin:6px 0 12px"><b>📆 Hari ke-' + k.hariKe + ' dari ' + k.jumlahHari + '</b> · ' + esc(H.tglPanjang(k.tanggalHariIni, true)) +
+          '<br><span class="kecil">Daftar hadir diisi setiap hari, ' + esc(String(k.jamBuka || '00:00').replace(':', '.')) + '–' + esc(String(k.jamTutup || '23:59').replace(':', '.')) + ' WITA.' +
+          (k.modeSertifikat !== 'tanpa' ? ' Sertifikat untuk peserta yang ' + esc(k.teksSyarat) + '.' : '') +
+          (k.evaluasiAktif && !k.evaluasi ? ' Penilaian kegiatan diisi pada hari terakhir.' : '') + '</span></div>'
+        : '<p class="sub">Ditutup ' + (k.jamTutup ? 'pukul ' + esc(k.jamTutup.replace(':', '.')) + ' WITA' : k.tutupAbsen ? esc(H.waktuPanjang(k.tutupAbsen)) : 'oleh panitia') + ' · ' + esc(H.labelMode(k.modeSertifikat)) + '</p>') +
       '<div id="blok-sso"></div>' +
       '<div id="blok-kategori"' + (st.pakaiSso ? ' hidden' : '') + '>' +
       '<label class="f"><span>Saya hadir sebagai <i>*</i></span></label>' +
@@ -383,8 +390,9 @@
   }
 
   /* Ingat pengisian terakhir di perangkat ini supaya tidak terkirim dua kali saat halaman dibuka ulang */
-  function kunciLokal() { return 'hadir_' + kId; }
-  function simpanTerakhir(d) { try { localStorage.setItem(kunciLokal(), JSON.stringify({ nama: d.nama, waktu: d.waktu, modeSertifikat: d.modeSertifikat, sertifikatSiap: d.sertifikatSiap, unduh: d.unduh, emailTerkirim: d.emailTerkirim, dobel: d.dobel, jumlahMateri: d.jumlahMateri })); } catch (e) { } }
+  function kunciLokal() { return 'hadir_' + kId + (KEG && KEG.jumlahHari > 1 ? '_h' + KEG.hariKe : ''); }
+  function simpanTerakhir(d) { try { localStorage.setItem(kunciLokal(), JSON.stringify({ nama: d.nama, waktu: d.waktu, modeSertifikat: d.modeSertifikat, sertifikatSiap: d.sertifikatSiap, unduh: d.unduh, emailTerkirim: d.emailTerkirim, dobel: d.dobel, jumlahMateri: d.jumlahMateri,
+    hariKe: d.hariKe, jumlahHari: d.jumlahHari, hariHadir: d.hariHadir, syaratHari: d.syaratHari, teksSyarat: d.teksSyarat })); } catch (e) { } }
   function bacaTerakhir() { try { return JSON.parse(localStorage.getItem(kunciLokal()) || 'null'); } catch (e) { return null; } }
 
   function tampilSukses(d, dariSimpanan) {
@@ -392,13 +400,16 @@
     if (d.sertifikatSiap && d.unduh) {
       serti = '<a class="tbl penuh mt" href="' + H.linkSertifikat(kId, d.unduh) + '">📄 Unduh Sertifikat</a>' +
         (d.emailTerkirim ? '<p class="kecil">Link sertifikat juga sudah dikirim ke email Anda.</p>' : '');
+    } else if (d.jumlahHari > 1 && d.modeSertifikat !== 'tanpa' && d.hariHadir < d.syaratHari) {
+      serti = '<div class="pesan info mt">Sertifikat diberikan kepada peserta yang ' + esc(d.teksSyarat) + '. Anda sudah hadir <b>' + d.hariHadir + ' dari ' + d.jumlahHari + ' hari</b>' + (d.hariKe < d.jumlahHari ? ' — jangan lupa mengisi daftar hadir di hari berikutnya.' : ', sehingga belum memenuhi syarat sertifikat.') + '</div>';
     } else if (d.modeSertifikat === 'setelah' || (d.modeSertifikat === 'langsung' && !d.sertifikatSiap)) {
       serti = '<div class="pesan info mt">Sertifikat akan dikirim ke email Anda setelah diterbitkan panitia.' +
         (st.kategori === 'MHS' ? ' Anda juga dapat mengunduhnya di menu <b>Daftar Hadir Kegiatan</b> pada Gizi-Link.' : '') + '</div>';
     }
     isi.innerHTML = pita() + '<div class="kartu pusat">' +
       '<div class="sukses-ikon">' + (d.dobel ? 'ℹ️' : '✅') + '</div>' +
-      '<h2>' + (d.dobel ? 'Anda sudah tercatat hadir' : 'Terima kasih, kehadiran tercatat!') + '</h2>' +
+      '<h2>' + (d.dobel ? 'Anda sudah tercatat hadir' + (d.jumlahHari > 1 ? ' hari ini' : '') : 'Terima kasih, kehadiran tercatat!') + '</h2>' +
+      (d.jumlahHari > 1 ? '<p><span class="lbl info">Hari ke-' + d.hariKe + ' dari ' + d.jumlahHari + ' · total hadir ' + d.hariHadir + ' hari</span></p>' : '') +
       '<p><b>' + esc(d.nama) + '</b><br><span class="kecil">' + esc(d.waktu || '') + ' WITA</span></p>' +
       serti +
       (d.jumlahMateri ? '<a class="tbl garis penuh mt" href="materi.html?k=' + encodeURIComponent(kId) + '">📚 Unduh materi narasumber (' + d.jumlahMateri + ')</a>' : '') +

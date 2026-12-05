@@ -46,7 +46,7 @@
       var file = 'Sertifikat - ' + H.namaFile(d.nama) + ' - ' + H.namaFile(d.kegiatan) + '.pdf';
       isi.innerHTML =
         '<div class="kartu pusat"><h2>' + esc(H.namaSertifikat(d.nama)) + '</h2>' +
-        '<p class="sub">' + esc(d.kegiatan) + (d.tanggal ? ' · ' + esc(H.tglPanjang(d.tanggal)) : '') + '</p>' +
+        '<p class="sub">' + esc(d.kegiatan) + (d.tanggal ? ' · ' + esc(H.tglKegiatan({ tanggal: d.tanggal, tanggalSelesai: d.tanggalSelesai })) : '') + '</p>' +
         '<div class="pratinjau" style="margin-bottom:14px"><canvas id="kanvas"></canvas></div>' +
         '<button class="tbl penuh" id="unduh">⬇️ Unduh Sertifikat (PDF)</button>' +
         '<p class="kecil mt">Simpan file ini. Link di email dapat dibuka kembali kapan saja.</p></div>';

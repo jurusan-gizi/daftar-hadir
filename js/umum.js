@@ -197,8 +197,40 @@
     return el;
   }
 
+  /** Tanggal kegiatan: satu hari → "Sabtu, 5 Desember 2026"; beberapa hari → "Sabtu–Senin, 5–7 Desember 2026". */
+  function tglKegiatan(k, denganHari) {
+    var a = String((k && k.tanggal) || '').slice(0, 10), b = String((k && k.tanggalSelesai) || '').slice(0, 10);
+    if (!b || b <= a) return tglPanjang(a, denganHari);
+    var pa = a.split('-'), pb = b.split('-');
+    var da = new Date(+pa[0], pa[1] - 1, +pa[2]), db = new Date(+pb[0], pb[1] - 1, +pb[2]);
+    var hari = denganHari ? HARI[da.getDay()] + '–' + HARI[db.getDay()] + ', ' : '';
+    if (pa[0] === pb[0] && pa[1] === pb[1]) return hari + Number(pa[2]) + '–' + Number(pb[2]) + ' ' + BULAN[pa[1] - 1] + ' ' + pa[0];
+    if (pa[0] === pb[0]) return hari + Number(pa[2]) + ' ' + BULAN[pa[1] - 1] + ' – ' + Number(pb[2]) + ' ' + BULAN[pb[1] - 1] + ' ' + pa[0];
+    return hari + tglPanjang(a) + ' – ' + tglPanjang(b);
+  }
+  /** Jumlah hari kegiatan (minimal 1). */
+  function jumlahHari(k) {
+    var a = String((k && k.tanggal) || ''), b = String((k && k.tanggalSelesai) || '');
+    if (!b || b <= a) return 1;
+    return Math.round((Date.UTC(+b.slice(0, 4), b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5) + 1;
+  }
+  function tambahHari(iso, n) {
+    var d = new Date(Date.UTC(+iso.slice(0, 4), iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
+    return d.toISOString().slice(0, 10);
+  }
+  /** Pilihan jam (tiap 15 menit) untuk <select>; "08:00" → "08.00". */
+  function opsiJam(nilai, dari, sampai, tambahan) {
+    var out = '', h, m, v;
+    for (h = dari; h <= sampai; h++) for (m = 0; m < 60; m += 15) {
+      v = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      out += '<option value="' + v + '"' + (v === nilai ? ' selected' : '') + '>' + v.replace(':', '.') + '</option>';
+    }
+    (tambahan || []).forEach(function (t) { out += '<option value="' + t[0] + '"' + (t[0] === nilai ? ' selected' : '') + '>' + t[1] + '</option>'; });
+    return out;
+  }
+
   function labelAbsen(s) {
-    return { buka: '<span class="lbl buka">Absen dibuka</span>', belum: '<span class="lbl belum">Belum dibuka</span>', tutup: '<span class="lbl tutup">Ditutup</span>' }[s] || '';
+    return { buka: '<span class="lbl buka">Absen dibuka</span>', belum: '<span class="lbl belum">Belum dibuka</span>', jeda: '<span class="lbl belum">Dibuka lagi besok</span>', tutup: '<span class="lbl tutup">Ditutup</span>' }[s] || '';
   }
   function labelMode(m) {
     return { tanpa: 'Tanpa sertifikat', langsung: 'Sertifikat langsung', setelah: 'Sertifikat setelah kegiatan' }[m] || m;
@@ -324,7 +356,7 @@
     $: $, esc: esc, api: api, toast: toast, dialog: dialog, konfirmasi: konfirmasi,
     narasumberHtml: narasumberHtml, daftarNarasumber: daftarNarasumber, rapikanPoin: rapikanPoin, rapikanKalimat: rapikanKalimat,
     perangkat: perangkat, kecilkanGambar: kecilkanGambar, fileKeBase64: fileKeBase64, ukuranFile: ukuranFile, bintang: bintang,
-    tglPanjang: tglPanjang, waktuPanjang: waktuPanjang, jam: jam, labelAbsen: labelAbsen, labelMode: labelMode,
+    tglPanjang: tglPanjang, tglKegiatan: tglKegiatan, jumlahHari: jumlahHari, tambahHari: tambahHari, opsiJam: opsiJam, waktuPanjang: waktuPanjang, jam: jam, labelAbsen: labelAbsen, labelMode: labelMode,
     namaSertifikat: namaSertifikat, buatSertifikat: buatSertifikat, base64KeBytes: base64KeBytes, bytesKeBase64: bytesKeBase64,
     unduhBytes: unduhBytes, namaFile: namaFile, linkHadir: linkHadir, linkSertifikat: linkSertifikat, qrDataUrl: qrDataUrl
   };

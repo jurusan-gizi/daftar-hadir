@@ -72,7 +72,7 @@
     isi.innerHTML =
       '<div class="baris" style="margin-bottom:12px"><a class="tbl garis kecil" href="#/">← Kembali</a></div>' +
       '<section class="pita"><p style="margin:0 0 4px;opacity:.85">📝 Tugas Notulis · ' + esc(k.jenis || 'Kegiatan') + '</p><h1>' + esc(k.nama) + '</h1><div class="meta">' +
-      '<span>📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' + (k.tempat ? '<span>📍 ' + esc(k.tempat) + '</span>' : '') +
+      '<span>📅 ' + esc(H.tglKegiatan(k, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' + (k.tempat ? '<span>📍 ' + esc(k.tempat) + '</span>' : '') +
       (k.narasumber ? '<span>🎤 ' + H.narasumberHtml(k.narasumber) + '</span>' : '') + '</div></section>' +
       '<div class="pesan info">Anda ditugaskan sebagai <b>notulis</b> kegiatan ini. Akses berlaku sampai <b>' + esc(H.tglPanjang(k.aksesSampai)) + '</b>.</div>' +
       '<div class="tab tab3" id="tab">' + tabs.map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === tab ? ' class="aktif"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>' +
@@ -85,19 +85,21 @@
     {
       var tugas = (d.tugasNotulis || []).map(function (k) {
         return '<div class="keg" style="border-top-color:var(--lime)"><div class="baris antara"><span class="chip">' + esc(k.jenis || 'Kegiatan') + '</span><span class="lbl lime">Notulis</span></div>' +
-          '<h4>' + esc(k.nama) + '</h4><div class="meta">📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
+          '<h4>' + esc(k.nama) + '</h4><div class="meta">📅 ' + esc(H.tglKegiatan(k, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
           '<div class="bawah"><span class="kecil">Akses s.d. ' + esc(H.tglPanjang(k.aksesSampai)) + '</span><a class="tbl kecil" href="#/n/' + esc(k.id) + '/notulensi">📝 Buka Notulensi</a></div></div>';
       }).join('');
       var buka = d.dibuka.map(function (k) {
         return '<div class="keg"><div class="baris antara"><span class="chip">' + esc(k.jenis || 'Kegiatan') + '</span>' + H.labelAbsen(k.absen) + '</div>' +
-          '<h4>' + esc(k.nama) + '</h4><div class="meta">📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
+          '<h4>' + esc(k.nama) + '</h4><div class="meta">📅 ' + esc(H.tglKegiatan(k, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
           '<div class="bawah">' + (k.sudah ? '<span class="lbl buka" style="animation:none">✓ Sudah hadir</span>' :
             '<a class="tbl kecil" href="hadir.html?k=' + encodeURIComponent(k.id) + '">✍️ Isi Daftar Hadir</a>') + '</div></div>';
       }).join('');
       var riw = d.riwayat.map(function (r) {
         var aksi = r.sertifikatSiap && r.unduh ? '<a class="tbl kecil" href="' + H.linkSertifikat(r.kegiatanId, r.unduh) + '">📄 Sertifikat</a>' :
-          r.modeSertifikat === 'tanpa' ? '<span class="kecil">Tanpa sertifikat</span>' : '<span class="lbl belum">Sertifikat belum terbit</span>';
-        return '<tr><td><b>' + esc(r.kegiatan) + '</b><br><span class="kecil">' + esc(r.jenis || '') + ' · ' + esc(H.tglPanjang(r.tanggal)) + '</span></td>' +
+          r.modeSertifikat === 'tanpa' ? '<span class="kecil">Tanpa sertifikat</span>' :
+          r.jumlahHari > 1 && !r.layak ? '<span class="lbl belum" title="Syarat: ' + esc(r.teksSyarat) + '">Belum memenuhi syarat</span>' : '<span class="lbl belum">Sertifikat belum terbit</span>';
+        return '<tr><td><b>' + esc(r.kegiatan) + '</b><br><span class="kecil">' + esc(r.jenis || '') + ' · ' + esc(H.tglKegiatan(r)) +
+          (r.jumlahHari > 1 ? ' · hadir ' + r.hariHadir + '/' + r.jumlahHari + ' hari' : '') + '</span></td>' +
           '<td class="kecil">' + esc(r.waktuHadir) + '</td><td class="aksi">' + aksi +
           (r.jumlahMateri ? ' <a class="tbl garis kecil" href="materi.html?k=' + encodeURIComponent(r.kegiatanId) + '">📚 Materi</a>' : '') + '</td></tr>';
       }).join('');
@@ -183,7 +185,7 @@
     return '<div class="keg" data-id="' + esc(k.id) + '">' +
       '<div class="baris antara"><span class="chip">' + esc(k.jenis || 'Kegiatan') + '</span>' + H.labelAbsen(k.absen) + '</div>' +
       '<h4>' + esc(k.nama) + '</h4>' +
-      '<div class="meta">📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
+      '<div class="meta">📅 ' + esc(H.tglKegiatan(k, true)) + (k.tempat ? ' · 📍 ' + esc(k.tempat) : '') + '</div>' +
       '<div>' + k.sasaran.map(function (s) { return '<span class="chip">' + esc(H.SASARAN[s]) + '</span>'; }).join('') + '</div>' +
       '<div class="bawah"><span class="kecil">' + esc(H.labelMode(k.modeSertifikat)) + '</span><span class="angka">' + k.jumlah + ' <small>hadir</small></span></div></div>';
   }
@@ -193,6 +195,11 @@
     var baru = !k;
     k = k || { sasaran: [], modeSertifikat: 'tanpa' };
     var penyelenggara = ['Jurusan Gizi', 'Prodi D3 Gizi', 'Prodi Sarjana Terapan Gizi dan Dietetika', 'Prodi Pendidikan Profesi Dietisien'];
+    // Nilai awal jam (format baru, atau diambil dari data lama)
+    var jm = [k.jamMulai || '', k.jamSelesai || ''];
+    if (!jm[0]) { var mw = String(k.waktu || '').match(/(\d{1,2})[.:](\d{2})\s*[–\-]\s*(\d{1,2})[.:](\d{2})/); if (mw) jm = [('0' + mw[1]).slice(-2) + ':' + mw[2], ('0' + mw[3]).slice(-2) + ':' + mw[4]]; }
+    var jb = k.jamBuka || (k.bukaAbsen ? String(k.bukaAbsen).slice(11, 16) : '') || '07:00';
+    var jt = k.jamTutup || (k.tutupAbsen ? String(k.tutupAbsen).slice(11, 16) : '') || '23:59';
     isi.innerHTML =
       '<div class="baris" style="margin-bottom:12px"><a class="tbl garis kecil" href="' + (baru ? '#/' : '#/k/' + esc(k.id)) + '">← Kembali</a></div>' +
       '<form class="kartu" id="fk" novalidate><h2>' + (baru ? 'Kegiatan Baru' : 'Ubah Kegiatan') + '</h2><p class="sub">Isian bertanda <span style="color:var(--merah)">*</span> wajib.</p>' +
@@ -202,8 +209,12 @@
       '<datalist id="dl-jenis">' + H.JENIS.map(function (j) { return '<option value="' + esc(j) + '">'; }).join('') + '</datalist></label>' +
       '<label class="f"><span>Penyelenggara</span><input type="text" id="f-peny" list="dl-peny" value="' + esc(k.penyelenggara || '') + '" placeholder="Jurusan / Prodi">' +
       '<datalist id="dl-peny">' + penyelenggara.map(function (j) { return '<option value="' + esc(j) + '">'; }).join('') + '</datalist></label>' +
-      '<label class="f"><span>Tanggal <i>*</i></span><input type="date" id="f-tgl" value="' + esc(k.tanggal || '') + '"></label>' +
-      '<label class="f"><span>Waktu pelaksanaan</span><input type="text" id="f-waktu" value="' + esc(k.waktu || '') + '" placeholder="Contoh: 08.00–12.00 WITA"></label>' +
+      '<label class="f"><span>Tanggal mulai <i>*</i></span><input type="date" id="f-tgl" value="' + esc(k.tanggal || '') + '"></label>' +
+      '<label class="f"><span>Tanggal selesai <em class="kecil" style="font-style:normal;font-weight:400">— isi bila lebih dari 1 hari</em></span>' +
+      '<input type="date" id="f-tgl2" value="' + esc(k.tanggalSelesai && k.tanggalSelesai !== k.tanggal ? k.tanggalSelesai : '') + '"><small id="f-hari-ket">Kosongkan bila kegiatan 1 hari.</small></label>' +
+      '<label class="f"><span>Waktu pelaksanaan (WITA)</span><div class="baris" style="flex-wrap:nowrap">' +
+      '<select id="f-jam1"><option value="">— jam mulai —</option>' + H.opsiJam(jm[0], 5, 22) + '</select><span>s.d.</span>' +
+      '<select id="f-jam2"><option value="">— jam selesai —</option>' + H.opsiJam(jm[1], 5, 23, [['selesai', 'Selesai']]) + '</select></div></label>' +
       '<label class="f"><span>Tempat</span><input type="text" id="f-tempat" value="' + esc(k.tempat || '') + '" placeholder="Contoh: Aula Jurusan Gizi / Zoom Meeting"></label>' +
       '<label class="f"><span>Narasumber</span><input type="text" id="f-nara" value="' + esc(k.narasumber || '') + '"></label>' +
       '</div>' +
@@ -212,9 +223,12 @@
         return '<label><input type="checkbox" value="' + s + '"' + (k.sasaran.indexOf(s) >= 0 ? ' checked' : '') + '> ' + esc(H.SASARAN[s]) + '</label>';
       }).join('') + '</div>' +
       '<div class="grid2">' +
-      '<label class="f"><span>Absen dibuka</span><input type="datetime-local" id="f-buka" value="' + esc(k.bukaAbsen || '') + '"><small>Kosongkan = langsung dibuka.</small></label>' +
-      '<label class="f"><span>Absen ditutup</span><input type="datetime-local" id="f-tutup" value="' + esc(k.tutupAbsen || '') + '"><small>Kosongkan = dibuka sampai ditutup manual.</small></label>' +
-      '</div>' +
+      '<label class="f"><span>Absen dibuka pukul</span><select id="f-buka">' + H.opsiJam(jb, 0, 23) + '</select></label>' +
+      '<label class="f"><span>Absen ditutup pukul</span><select id="f-tutup">' + H.opsiJam(jt, 0, 23, [['23:59', '23.59']]) + '</select></label>' +
+      '</div><p class="kecil" style="margin:-6px 0 14px" id="f-absen-ket"></p>' +
+      '<div id="f-syarat-blok" hidden><label class="f"><span>Syarat mendapat sertifikat</span><div class="baris" style="flex-wrap:wrap;gap:8px">' +
+      '<select id="f-syarat" style="width:auto"><option value="semua">Hadir semua hari</option><option value="minimal">Hadir minimal …</option><option value="satu">Cukup hadir 1 hari</option></select>' +
+      '<span id="f-min-blok" hidden><select id="f-min" style="width:auto"></select> hari</span></div></label></div>' +
       '<label class="f"><span>Sertifikat</span></label>' +
       '<div class="pilihan" id="f-mode" style="margin-bottom:6px">' +
       [['tanpa', 'Tanpa sertifikat'], ['langsung', 'Langsung setelah absen'], ['setelah', 'Dikirim setelah kegiatan']].map(function (m) {
@@ -228,8 +242,8 @@
       '<label class="f"><span>Pengamanan</span></label>' +
       '<div class="pilihan" style="margin-bottom:4px"><label><input type="checkbox" id="f-kode"' + (baru || k.wajibKode ? ' checked' : '') + '> 🔐 Wajib kode kehadiran</label></div>' +
       '<p class="kecil" style="margin:0 0 10px">Kode 4 angka diumumkan panitia di ruangan / layar Zoom. Orang yang hanya menerima link tanpa hadir tidak dapat mengisi.</p>' +
-      '<div class="pilihan" style="margin-bottom:4px"><label><input type="checkbox" id="f-eval"' + (baru || k.evaluasi ? ' checked' : '') + '> ⭐ Evaluasi kepuasan peserta</label></div>' +
-      '<p class="kecil" style="margin:0 0 16px">5 aspek + nilai per narasumber (bintang 1–5), wajib diisi peserta setelah kode kehadiran benar. Hasilnya masuk otomatis ke laporan.</p>' +
+      '<div class="pilihan" style="margin-bottom:4px"><label><input type="checkbox" id="f-eval"' + (baru || k.evaluasiAktif ? ' checked' : '') + '> ⭐ Evaluasi kepuasan peserta</label></div>' +
+      '<p class="kecil" style="margin:0 0 16px">5 aspek + nilai per narasumber (bintang 1–5), wajib diisi peserta setelah kode kehadiran benar. Kegiatan beberapa hari: evaluasi hanya di hari terakhir. Hasilnya masuk otomatis ke laporan.</p>' +
       '<button class="tbl penuh" id="f-simpan" type="submit">' + (baru ? 'Simpan & Lanjut' : 'Simpan Perubahan') + '</button>' +
       '</form>';
 
@@ -257,26 +271,41 @@
     $('f-tambah-not').onclick = tambahNotulis;
     $('f-nim-not').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tambahNotulis(); } });
 
-    // Isi otomatis jam absen saat tanggal dipilih
-    $('f-tgl').addEventListener('change', function () {
-      var t = this.value; if (!t) return;
-      if (!$('f-buka').value) $('f-buka').value = t + 'T07:00';
-      if (!$('f-tutup').value) $('f-tutup').value = t + 'T23:59';
-    });
+    // Keterangan jumlah hari & syarat sertifikat (muncul bila lebih dari 1 hari)
+    $('f-syarat').value = k.syaratSertifikat || 'semua';
+    function segarHari() {
+      var t1 = $('f-tgl').value, t2 = $('f-tgl2').value;
+      var n = t1 && t2 && t2 > t1 ? H.jumlahHari({ tanggal: t1, tanggalSelesai: t2 }) : 1;
+      $('f-hari-ket').textContent = n > 1 ? '📆 ' + n + ' hari: ' + H.tglKegiatan({ tanggal: t1, tanggalSelesai: t2 }, true) : 'Kosongkan bila kegiatan 1 hari.';
+      $('f-hari-ket').style.color = n > 1 ? 'var(--teal-tua)' : '';
+      $('f-absen-ket').textContent = n > 1 ? 'Absen dibuka setiap hari pada jam yang sama, peserta mengisi daftar hadir tiap hari. Kode kehadiran berganti otomatis tiap hari.' : '';
+      $('f-syarat-blok').hidden = n <= 1;
+      var mv = $('f-min').value || String(k.minHari || Math.max(1, n - 1));
+      $('f-min').innerHTML = Array.from({ length: Math.max(n, 1) }, function (_, i) { return '<option value="' + (i + 1) + '">' + (i + 1) + '</option>'; }).join('');
+      $('f-min').value = Math.min(Number(mv) || 1, n);
+      $('f-min-blok').hidden = $('f-syarat').value !== 'minimal';
+    }
+    ['f-tgl', 'f-tgl2', 'f-syarat'].forEach(function (id) { $(id).addEventListener('change', segarHari); });
+    segarHari();
 
     $('fk').onsubmit = async function (e) {
       e.preventDefault();
       var data = {
         id: k.id || '', nama: $('f-nama').value, jenis: $('f-jenis').value, penyelenggara: $('f-peny').value,
-        tanggal: $('f-tgl').value, waktu: $('f-waktu').value, tempat: $('f-tempat').value, narasumber: $('f-nara').value,
+        tanggal: $('f-tgl').value, tanggalSelesai: $('f-tgl2').value, tempat: $('f-tempat').value, narasumber: $('f-nara').value,
+        jamMulai: $('f-jam1').value, jamSelesai: $('f-jam2').value,
         sasaran: [].map.call(document.querySelectorAll('#f-sasaran input:checked'), function (x) { return x.value; }),
-        bukaAbsen: $('f-buka').value, tutupAbsen: $('f-tutup').value,
+        jamBuka: $('f-buka').value, jamTutup: $('f-tutup').value,
+        syaratSertifikat: $('f-syarat').value, minHari: $('f-min').value,
         modeSertifikat: (document.querySelector('#f-mode input:checked') || {}).value || 'tanpa',
         wajibKode: $('f-kode').checked, evaluasi: $('f-eval').checked, notulis: notulis.map(function (n) { return n.nim; })
       };
       if ($('f-nim-not').value.trim()) return H.toast('NIM notulis belum ditambahkan — tekan Tambah, atau kosongkan isiannya.', true);
       if (data.nama.trim().length < 3) return H.toast('Nama kegiatan wajib diisi.', true);
       if (!data.tanggal) return H.toast('Tanggal kegiatan wajib diisi.', true);
+      if (data.tanggalSelesai && data.tanggalSelesai < data.tanggal) return H.toast('Tanggal selesai tidak boleh sebelum tanggal mulai.', true);
+      if (data.jamBuka >= data.jamTutup) return H.toast('Jam tutup absen harus setelah jam buka.', true);
+      if (data.jamMulai && data.jamSelesai && data.jamSelesai !== 'selesai' && data.jamSelesai <= data.jamMulai) return H.toast('Jam selesai kegiatan harus setelah jam mulai.', true);
       if (!data.sasaran.length) return H.toast('Pilih minimal satu sasaran peserta.', true);
       var b = $('f-simpan'); b.disabled = true; b.innerHTML = '<span class="putar kcl"></span> Menyimpan…';
       try {
@@ -301,18 +330,19 @@
       '<section class="pita">' +
       '<p style="margin:0 0 4px;opacity:.85">' + esc(k.jenis || 'Kegiatan') + (k.penyelenggara ? ' · ' + esc(k.penyelenggara) : '') + '</p>' +
       '<h1>' + esc(k.nama) + '</h1><div class="meta">' +
-      '<span>📅 ' + esc(H.tglPanjang(k.tanggal, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' +
+      '<span>📅 ' + esc(H.tglKegiatan(k, true)) + (k.waktu ? ', ' + esc(k.waktu) : '') + '</span>' +
       (k.tempat ? '<span>📍 ' + esc(k.tempat) + '</span>' : '') + (k.narasumber ? '<span>🎤 ' + H.narasumberHtml(k.narasumber) + '</span>' : '') +
       '<span>👥 ' + k.sasaran.map(function (s) { return esc(H.SASARAN[s]); }).join(', ') + '</span></div></section>' +
       '<div class="kartu"><div class="baris antara"><div>' + H.labelAbsen(k.absen) +
-      ' <span class="kecil">' + (k.bukaAbsen ? 'Buka ' + esc(H.waktuPanjang(k.bukaAbsen)) : 'Buka langsung') + ' · ' +
-      (k.tutupAbsen ? 'Tutup ' + esc(H.waktuPanjang(k.tutupAbsen)) : 'tutup manual') + '</span></div>' +
+      ' <span class="kecil">' + (k.jamBuka || k.jumlahHari > 1
+        ? (k.jumlahHari > 1 ? 'Hari ke-' + k.hariKe + ' dari ' + k.jumlahHari + ' · absen tiap hari ' : 'Absen ') + esc(String(k.jamBuka || '00:00').replace(':', '.')) + '–' + esc(String(k.jamTutup || '23:59').replace(':', '.')) + ' WITA'
+        : (k.bukaAbsen ? 'Buka ' + esc(H.waktuPanjang(k.bukaAbsen)) : 'Buka langsung') + ' · ' + (k.tutupAbsen ? 'Tutup ' + esc(H.waktuPanjang(k.tutupAbsen)) : 'tutup manual')) + '</span></div>' +
       '<div class="pilihan" id="status-absen">' + [['otomatis', 'Ikuti jadwal'], ['buka', 'Buka sekarang'], ['tutup', 'Tutup sekarang']].map(function (s) {
         return '<label><input type="radio" name="sa" value="' + s[0] + '"' + (k.statusAbsen === s[0] ? ' checked' : '') + '> ' + s[1] + '</label>';
       }).join('') + '</div></div>' +
       ((k.notulis || []).length ? '<p class="kecil" style="margin:10px 0 0">📝 Notulis: <b>' + k.notulis.map(function (n) { return esc(n.nama); }).join(', ') + '</b> · akses s.d. ' + esc(H.tglPanjang(k.notulisSampai)) + '</p>' :
         '<p class="kecil" style="margin:10px 0 0">📝 Notulis mahasiswa belum ditunjuk — <a href="#/edit/' + esc(k.id) + '">tunjuk di menu Ubah</a>.</p>') +
-      (k.wajibKode ? '<div class="garis-atas baris antara"><div><span class="kecil">🔐 Kode kehadiran — umumkan di ruangan / layar Zoom, jangan dibagikan di grup</span>' +
+      (k.wajibKode ? '<div class="garis-atas baris antara"><div><span class="kecil">🔐 Kode kehadiran' + (k.jumlahHari > 1 ? ' <b>hari ke-' + k.hariKe + '</b> (berganti otomatis tiap hari)' : '') + ' — umumkan di ruangan / layar Zoom, jangan dibagikan di grup</span>' +
         '<div style="font-size:34px;font-weight:800;letter-spacing:8px;color:var(--teal-tua);line-height:1.2" id="kode-tampil">' + esc(k.kodeHadir) + '</div></div>' +
         '<div class="baris"><button class="tbl" id="kode-layar">🖥️ Tampilkan layar penuh</button><button class="tbl garis" id="kode-ganti">🔄 Ganti kode</button></div></div>' : '') +
       '</div>' +
@@ -365,10 +395,12 @@
 
   /* ---------- Tab: Bagikan ---------- */
   function teksUndangan(k, link) {
-    return '*DAFTAR HADIR*\n' + k.nama + '\n📅 ' + H.tglPanjang(k.tanggal, true) + (k.waktu ? ', ' + k.waktu : '') +
+    return '*DAFTAR HADIR*\n' + k.nama + '\n📅 ' + H.tglKegiatan(k, true) + (k.waktu ? ', ' + k.waktu : '') +
       (k.tempat ? '\n📍 ' + k.tempat : '') + '\n\nSilakan isi daftar hadir melalui link berikut:\n' + link +
       (k.wajibKode ? '\n\n🔐 Siapkan *kode kehadiran* yang akan diumumkan panitia selama kegiatan.' : '') +
-      (k.tutupAbsen ? '\n\nDaftar hadir ditutup ' + H.waktuPanjang(k.tutupAbsen) + '.' : '');
+      (k.jumlahHari > 1 ? '\n\nDaftar hadir diisi *setiap hari*, pukul ' + String(k.jamBuka || '00:00').replace(':', '.') + '–' + String(k.jamTutup || '23:59').replace(':', '.') + ' WITA.' +
+        (k.modeSertifikat !== 'tanpa' && k.teksSyarat ? ' Sertifikat diberikan kepada peserta yang ' + k.teksSyarat + '.' : '')
+        : k.tutupAbsen ? '\n\nDaftar hadir ditutup ' + H.waktuPanjang(k.tutupAbsen) + '.' : '');
   }
 
   function tabBagikan(k) {
@@ -418,7 +450,7 @@
       var baris = bungkus(x, k.nama, W - 160), y = 70 + lh + 160;
       baris.slice(0, 3).forEach(function (b) { x.fillText(b, W / 2, y); y += 50; });
       x.fillStyle = '#64748B'; x.font = '500 30px "Plus Jakarta Sans", Arial, sans-serif';
-      x.fillText(H.tglPanjang(k.tanggal, true) + (k.tempat ? ' · ' + k.tempat : ''), W / 2, y + 10);
+      x.fillText(H.tglKegiatan(k, true) + (k.tempat ? ' · ' + k.tempat : ''), W / 2, y + 10);
       var q = 720, qy = y + 50;
       x.imageSmoothingEnabled = false;
       x.drawImage(qr, (W - q) / 2, qy, q, q);
@@ -458,42 +490,69 @@
         gambar(d.peserta);
       } catch (e) { if (!diam) wadah.innerHTML = '<div class="pesan galat">' + esc(e.message) + '</div>'; }
     }
+    var nHari = k.jumlahHari || 1, fHari = nHari > 1 ? String(k.hariKe || 1) : '1';
     function gambar(list) {
+      var semua = fHari === 'rekap';
+      var orang = {}, urutOrang = [];
+      list.forEach(function (p) {
+        if (!orang[p.kunci]) { orang[p.kunci] = { utama: p, baris: [], hari: {} }; urutOrang.push(p.kunci); }
+        orang[p.kunci].baris.push(p); orang[p.kunci].hari[p.hari] = true;
+        if (p.utama) orang[p.kunci].utama = p;
+      });
+      var dasar = semua ? urutOrang.map(function (kk) { return orang[kk].utama; }) : list.filter(function (p) { return nHari <= 1 || String(p.hari) === fHari; });
       var hitung = { Mahasiswa: 0, CI: 0, Umum: 0, 'Dosen/PLP/Tendik': 0 }, prodi = {};
-      list.forEach(function (p) { hitung[p.kategori] = (hitung[p.kategori] || 0) + 1; if (p.kategori === 'Mahasiswa') prodi[p.prodi] = (prodi[p.prodi] || 0) + 1; });
+      dasar.forEach(function (p) { hitung[p.kategori] = (hitung[p.kategori] || 0) + 1; if (p.kategori === 'Mahasiswa') prodi[p.prodi] = (prodi[p.prodi] || 0) + 1; });
       var serti = k.modeSertifikat !== 'tanpa' && k.adaTemplat;
-      var tampil = list.filter(function (p) { return !q || (p.nama + ' ' + p.nim + ' ' + p.instansi + ' ' + p.email + ' ' + p.prodi).toLowerCase().indexOf(q) >= 0; });
+      var tampil = dasar.filter(function (p) { return !q || (p.nama + ' ' + p.nim + ' ' + p.instansi + ' ' + p.email + ' ' + p.prodi).toLowerCase().indexOf(q) >= 0; });
+      var layakN = urutOrang.filter(function (kk) { return orang[kk].utama.layak; }).length;
+      var perHari = Array.from({ length: nHari }, function (_, i) { return list.filter(function (p) { return p.hari === i + 1; }).length; });
+      var stEmail = function (p) {
+        var g = orang[p.kunci], st = semua || nHari > 1 ? (g.baris.filter(function (b) { return b.emailStatus === 'Terkirim'; })[0] || g.baris.filter(function (b) { return b.emailStatus; })[0] || p).emailStatus : p.emailStatus;
+        return st === 'Terkirim' ? '<span class="lbl buka" style="animation:none">Terkirim</span>' :
+          /^Gagal/.test(st) ? '<span class="lbl merah" title="' + esc(st) + '">Gagal</span>' :
+            nHari > 1 && !p.layak ? '<span class="lbl belum" title="Belum memenuhi syarat: ' + esc(k.teksSyarat) + '">Belum syarat</span>' :
+              g.baris.some(function (b) { return b.email; }) ? '<span class="lbl tutup">Belum</span>' : '<span class="kecil">—</span>';
+      };
       wadah.innerHTML =
-        '<div class="statistik"><div class="stat"><b>' + list.length + '</b><span>Total hadir</span></div>' +
+        (nHari > 1 ? '<div class="pilihan" id="f-hari" style="margin-bottom:12px">' + perHari.map(function (n, i) {
+          return '<label><input type="radio" name="fh" value="' + (i + 1) + '"' + (fHari === String(i + 1) ? ' checked' : '') + '> Hari ' + (i + 1) +
+            ' <span class="kecil">· ' + esc(H.tglPanjang(H.tambahHari(k.tanggal, i)).replace(/ \d{4}$/, '')) + ' · ' + n + '</span></label>';
+        }).join('') + '<label><input type="radio" name="fh" value="rekap"' + (semua ? ' checked' : '') + '> 📊 Rekap semua hari</label></div>' : '') +
+        '<div class="statistik"><div class="stat"><b>' + dasar.length + '</b><span>' + (semua ? 'Orang hadir' : nHari > 1 ? 'Hadir hari ke-' + fHari : 'Total hadir') + '</span></div>' +
+        (semua && k.modeSertifikat !== 'tanpa' ? '<div class="stat"><b>' + layakN + '</b><span>Memenuhi syarat sertifikat</span></div>' : '') +
         Object.keys(prodi).map(function (p) { return '<div class="stat"><b>' + prodi[p] + '</b><span>' + esc(p) + '</span></div>'; }).join('') +
         (hitung['Dosen/PLP/Tendik'] ? '<div class="stat"><b>' + hitung['Dosen/PLP/Tendik'] + '</b><span>Dosen/PLP/Tendik</span></div>' : '') +
         (hitung.CI ? '<div class="stat"><b>' + hitung.CI + '</b><span>CI</span></div>' : '') +
         (hitung.Umum ? '<div class="stat"><b>' + hitung.Umum + '</b><span>Umum</span></div>' : '') + '</div>' +
+        (semua && k.modeSertifikat !== 'tanpa' ? '<p class="kecil" style="margin:-4px 0 10px">Syarat sertifikat: ' + esc(k.teksSyarat) + '.</p>' : '') +
         '<div class="saring"><input type="search" id="cari-p" placeholder="Cari nama, NIM, instansi, email…" value="' + esc(q) + '">' +
         '<button class="tbl garis" id="segar">↻ Muat ulang</button></div>' +
-        (tampil.length ? '<div class="tabel-wrap"><table class="tabel"><thead><tr><th>No</th><th>Jam</th><th>Nama</th><th>NIM / NIP/NIK</th><th>Prodi / Instansi</th><th>Email</th>' +
+        (tampil.length ? '<div class="tabel-wrap"><table class="tabel"><thead><tr><th>No</th>' + (semua ? '' : '<th>Jam</th>') + '<th>Nama</th><th>NIM / NIP/NIK</th><th>Prodi / Instansi</th>' +
+          (semua ? Array.from({ length: nHari }, function (_, i) { return '<th style="text-align:center">H' + (i + 1) + '</th>'; }).join('') + '<th>Jumlah</th>' : '<th>Email</th>') +
           (k.modeSertifikat !== 'tanpa' ? '<th>Sertifikat</th>' : '') + '<th></th></tr></thead><tbody>' +
           tampil.map(function (p, i) {
-            var st = p.emailStatus === 'Terkirim' ? '<span class="lbl buka" style="animation:none">Terkirim</span>' :
-              /^Gagal/.test(p.emailStatus) ? '<span class="lbl merah" title="' + esc(p.emailStatus) + '">Gagal</span>' :
-                p.email ? '<span class="lbl tutup">Belum</span>' : '<span class="kecil">—</span>';
-            return '<tr><td>' + (i + 1) + '</td><td class="kecil">' + esc(H.jam(p.waktu)) + '</td>' +
-              '<td><b>' + esc(p.nama) + '</b>' + (p.sumber === 'manual' ? ' <span class="lbl lime" title="Diisi manual">manual</span>' : '') + '<br><span class="kecil">' + esc(p.kategori) + '</span></td>' +
+            var g = orang[p.kunci];
+            return '<tr><td>' + (i + 1) + '</td>' + (semua ? '' : '<td class="kecil">' + esc(H.jam(p.waktu)) + '</td>') +
+              '<td><b>' + esc(p.nama) + '</b>' + (p.sumber === 'manual' ? ' <span class="lbl lime" title="Diisi manual">manual</span>' : '') + '<br><span class="kecil">' + esc(p.kategori) +
+              (!semua && nHari > 1 ? ' · hadir ' + p.hariHadir + '/' + nHari + ' hari' : '') + '</span></td>' +
               '<td>' + esc(p.nim || p.nipNik || '—') + '</td><td>' + esc(p.kategori === 'Mahasiswa' ? p.prodi + (p.kelas ? ' · ' + p.kelas : '') : p.instansi) + '</td>' +
-              '<td class="kecil">' + esc(p.email || '—') + '</td>' +
-              (k.modeSertifikat !== 'tanpa' ? '<td>' + st + '</td>' : '') +
-              '<td class="aksi">' + (serti ? '<button class="tbl lembut ikon kecil" data-a="unduh" data-id="' + p.id + '" title="Unduh sertifikat">📄</button> ' : '') +
+              (semua ? Array.from({ length: nHari }, function (_, h) { return '<td style="text-align:center">' + (g.hari[h + 1] ? '✅' : '<span class="kecil">–</span>') + '</td>'; }).join('') +
+                '<td><b>' + p.hariHadir + '/' + nHari + '</b></td>' : '<td class="kecil">' + esc(p.email || '—') + '</td>') +
+              (k.modeSertifikat !== 'tanpa' ? '<td>' + stEmail(p) + '</td>' : '') +
+              '<td class="aksi">' + (serti && p.layak ? '<button class="tbl lembut ikon kecil" data-a="unduh" data-id="' + p.id + '" title="Unduh sertifikat">📄</button> ' : '') +
               '<button class="tbl garis ikon kecil" data-a="ubah" data-id="' + p.id + '" title="Ubah">✏️</button> ' +
-              '<button class="tbl bahaya ikon kecil" data-a="hapus" data-id="' + p.id + '" title="Hapus">🗑️</button></td></tr>';
+              (semua ? '' : '<button class="tbl bahaya ikon kecil" data-a="hapus" data-id="' + p.id + '" title="Hapus kehadiran ini">🗑️</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>' :
           '<div class="kartu kosong"><span class="em">👥</span>' + (list.length ? 'Tidak ada yang cocok.' : 'Belum ada peserta yang mengisi daftar hadir.') + '</div>') +
-        '<p class="kecil">Daftar diperbarui otomatis setiap 20 detik selama halaman ini terbuka.</p>';
+        '<p class="kecil">Daftar diperbarui otomatis setiap 20 detik selama halaman ini terbuka.' + (nHari > 1 ? ' Ubah data di sini berlaku untuk semua hari orang tersebut.' : '') + '</p>';
       $('cari-p').oninput = function () { q = this.value.toLowerCase(); gambar(list); var c = $('cari-p'); c.focus(); c.setSelectionRange(c.value.length, c.value.length); };
       $('segar').onclick = function () { muat(); };
+      if ($('f-hari')) $('f-hari').onchange = function (e) { fHari = e.target.value; gambar(list); };
       wadah.querySelector('table') && wadah.querySelector('table').addEventListener('click', function (e) {
         var b = e.target.closest('button[data-a]'); if (!b) return;
         var p = list.filter(function (x) { return x.id === b.dataset.id; })[0];
-        if (b.dataset.a === 'ubah') ubahPeserta(k, p, muat);
+        var lain = orang[p.kunci].baris.filter(function (x) { return x.id !== p.id; }).map(function (x) { return x.id; });
+        if (b.dataset.a === 'ubah') ubahPeserta(k, p, muat, lain);
         if (b.dataset.a === 'hapus') hapusPeserta(p, muat);
         if (b.dataset.a === 'unduh') unduhSatu(k, p, b);
       });
@@ -502,7 +561,7 @@
     timer = setInterval(function () { if (document.visibilityState === 'visible') muat(true); }, 20000);
   }
 
-  async function ubahPeserta(k, p, selesai) {
+  async function ubahPeserta(k, p, selesai, lainIds) {
     var mhs = p.kategori === 'Mahasiswa';
     var html = '<label class="f"><span>Nama ' + (mhs ? '' : '& gelar') + '</span><input type="text" id="u-nama" value="' + esc(p.nama) + '"></label>' +
       (mhs ? '<label class="f"><span>NIM</span><input type="text" id="u-nim" value="' + esc(p.nim) + '"></label>' :
@@ -529,6 +588,10 @@
     if (!data) return;
     var r = await H.api('ubahPeserta', { data: data });
     if (!r.ok) return H.toast(r.pesan, true);
+    for (var i = 0; i < (lainIds || []).length; i++) {   // kegiatan beberapa hari: samakan data di hari lain
+      var r2 = await H.api('ubahPeserta', { data: Object.assign({}, data, { id: lainIds[i] }) });
+      if (!r2.ok) { H.toast(r2.pesan, true); break; }
+    }
     H.toast('Data peserta diperbarui.'); selesai();
   }
 
@@ -683,14 +746,24 @@
   async function gambarTerbit(k) {
     var w = $('terbit'); if (!w) return;
     var d = PESERTA[k.id] || await muatPeserta(k).catch(function () { return null; });
-    var list = d ? d.peserta : [];
-    var adaEmail = list.filter(function (p) { return p.email; }).length;
-    var terkirim = list.filter(function (p) { return p.emailStatus === 'Terkirim'; }).length;
-    var gagal = list.filter(function (p) { return /^Gagal/.test(p.emailStatus); }).length;
-    var belum = list.filter(function (p) { return p.email && p.emailStatus !== 'Terkirim'; }).length;
+    var baris = d ? d.peserta : [];
+    // satu orang = satu sertifikat (kegiatan beberapa hari: digabung lintas hari)
+    var g = {};
+    baris.forEach(function (p) {
+      var o = g[p.kunci] = g[p.kunci] || { layak: p.layak, email: '', status: '' };
+      if (p.email) o.email = p.email;
+      if (p.emailStatus === 'Terkirim' || (!o.status && p.emailStatus)) o.status = p.emailStatus;
+    });
+    var list = Object.keys(g).map(function (kk) { return g[kk]; });
+    var layak = list.filter(function (p) { return p.layak; });
+    var adaEmail = layak.filter(function (p) { return p.email; }).length;
+    var terkirim = list.filter(function (p) { return p.status === 'Terkirim'; }).length;
+    var gagal = list.filter(function (p) { return /^Gagal/.test(p.status); }).length;
+    var belum = layak.filter(function (p) { return p.email && p.status !== 'Terkirim'; }).length;
     var langsung = k.modeSertifikat === 'langsung';
     w.innerHTML = '<div class="kartu"><h3>3. ' + (langsung ? 'Pengiriman sertifikat' : 'Terbitkan & kirim sertifikat') + '</h3>' +
-      '<div class="statistik"><div class="stat"><b>' + list.length + '</b><span>Peserta</span></div><div class="stat"><b>' + adaEmail + '</b><span>Punya email</span></div>' +
+      (k.jumlahHari > 1 ? '<p class="sub">Syarat: <b>' + esc(k.teksSyarat) + '</b> — ' + layak.length + ' dari ' + list.length + ' orang memenuhi syarat.</p>' : '') +
+      '<div class="statistik"><div class="stat"><b>' + (k.jumlahHari > 1 ? layak.length : list.length) + '</b><span>' + (k.jumlahHari > 1 ? 'Berhak sertifikat' : 'Peserta') + '</span></div><div class="stat"><b>' + adaEmail + '</b><span>Punya email</span></div>' +
       '<div class="stat"><b>' + terkirim + '</b><span>Email terkirim</span></div><div class="stat"><b>' + gagal + '</b><span>Gagal</span></div>' +
       '<div class="stat"><b>' + DATA.kuotaEmail + '</b><span>Sisa kuota email</span></div></div>' +
       (langsung ? '<p class="sub">Mode <b>langsung</b>: peserta mengunduh sertifikat begitu selesai absen, dan link-nya otomatis dikirim ke email (bila diisi).</p>' :
@@ -753,15 +826,26 @@
         var d = await muatPeserta(k);
         var rows = d.peserta.map(function (p, i) {
           return {
-            No: i + 1, 'Waktu Hadir': p.waktu, Kategori: p.kategori, NIM: p.nim, Nama: p.nama, 'Nama di Sertifikat': H.namaSertifikat(p.nama),
+            No: i + 1, Hari: k.jumlahHari > 1 ? 'Hari ke-' + p.hari : '', 'Waktu Hadir': p.waktu, Kategori: p.kategori, NIM: p.nim, Nama: p.nama, 'Nama di Sertifikat': H.namaSertifikat(p.nama),
             'Prodi': p.kategori === 'Mahasiswa' ? p.prodi : '', Kelas: p.kelas, 'Instansi / Lahan Praktik': p.instansi, 'NIP/NIK': p.nipNik,
             Email: p.email, 'Cara Isi': p.sumber, 'Status Email Sertifikat': p.emailStatus
           };
         });
         var ws = XLSX.utils.json_to_sheet(rows);
-        ws['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 11 }, { wch: 17 }, { wch: 34 }, { wch: 34 }, { wch: 22 }, { wch: 9 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 10 }, { wch: 18 }];
+        ws['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 18 }, { wch: 11 }, { wch: 17 }, { wch: 34 }, { wch: 34 }, { wch: 22 }, { wch: 9 }, { wch: 30 }, { wch: 20 }, { wch: 28 }, { wch: 10 }, { wch: 18 }];
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Daftar Hadir');
+        if (k.jumlahHari > 1) {   // lembar rekap: satu baris per orang
+          var seen = {}, rek = [];
+          d.peserta.forEach(function (p) {
+            if (seen[p.kunci]) { seen[p.kunci]['H' + p.hari] = '✓'; return; }
+            var o = { No: rek.length + 1, Nama: p.nama, Kategori: p.kategori, 'NIM/NIP/NIK': p.nim || p.nipNik, 'Prodi / Instansi': p.kategori === 'Mahasiswa' ? p.prodi : p.instansi };
+            for (var h = 1; h <= k.jumlahHari; h++) o['H' + h] = '';
+            o['H' + p.hari] = '✓'; o['Jumlah Hari'] = p.hariHadir; o['Berhak Sertifikat'] = p.layak ? 'Ya' : 'Tidak';
+            seen[p.kunci] = o; rek.push(o);
+          });
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rek), 'Rekap Kehadiran');
+        }
         XLSX.writeFile(wb, 'Daftar Hadir - ' + H.namaFile(k.nama) + '.xlsx');
       } catch (e) { H.toast(e.message, true); } finally { b.disabled = false; }
     };
@@ -771,7 +855,9 @@
         var d = await muatPeserta(k);
         if (!d.peserta.length) return H.toast('Belum ada peserta.', true);
         var t = await ambilTemplat(k);
-        var bytes = await H.buatSertifikat(t.bytes, t.halaman, t.posisi, d.peserta.map(function (p) { return p.nama; }), {
+        var berhak = d.peserta.filter(function (p) { return p.utama && p.layak; });
+        if (!berhak.length) return H.toast('Belum ada peserta yang memenuhi syarat sertifikat.', true);
+        var bytes = await H.buatSertifikat(t.bytes, t.halaman, t.posisi, berhak.map(function (p) { return p.nama; }), {
           kemajuan: function (i, n) { b.textContent = 'Menyusun ' + i + '/' + n + '…'; }
         });
         H.unduhBytes(bytes, 'Sertifikat Semua Peserta - ' + H.namaFile(k.nama) + '.pdf');
@@ -1283,7 +1369,7 @@
   /* =================== EVALUASI =================== */
   async function tabEvaluasi(k) {
     var wadah = $('isi-tab');
-    if (!k.evaluasi) {
+    if (!k.evaluasiAktif) {
       wadah.innerHTML = '<div class="kartu kosong"><span class="em">⭐</span><p>Evaluasi kepuasan peserta <b>tidak diaktifkan</b> untuk kegiatan ini.</p><a class="tbl garis" href="#/edit/' + esc(k.id) + '">Aktifkan di pengaturan kegiatan</a></div>';
       return;
     }

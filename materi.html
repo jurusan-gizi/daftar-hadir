@@ -40,7 +40,7 @@
       var d = await H.api('materi', { k: k }, { tanpaToken: true });
       if (!d.ok) { isi.innerHTML = '<div class="kartu kosong"><span class="em">📚</span><p>' + esc(d.pesan) + '</p></div>'; return; }
       isi.innerHTML = '<section class="pita"><p style="margin:0 0 4px;opacity:.85">Materi narasumber</p><h1>' + esc(d.kegiatan.nama) + '</h1>' +
-        '<div class="meta"><span>📅 ' + esc(H.tglPanjang(d.kegiatan.tanggal, true)) + '</span></div></section>' +
+        '<div class="meta"><span>📅 ' + esc(H.tglKegiatan(d.kegiatan, true)) + '</span></div></section>' +
         '<div class="kartu">' + (d.materi.length ? '<div class="daftar-materi">' + d.materi.map(function (m) {
           return '<div class="materi-item"><span class="ikon">' + ikon(m.mime, m.nama) + '</span><div class="info"><b>' + esc(m.nama) + '</b>' +
             '<span class="kecil">' + (m.narasumber ? esc(m.narasumber) + ' · ' : '') + esc(H.ukuranFile(m.ukuran)) + '</span></div>' +
